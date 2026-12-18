@@ -10,7 +10,12 @@ from wyoming.server import AsyncServer
 
 from . import __version__
 from .const import DEFAULT_MODEL, PARAKEET_LANGUAGES
-from .handler import ParakeetEventHandler
+from .handler import (
+    DEFAULT_STREAM_CONTEXT,
+    DEFAULT_STREAM_STEP_MS,
+    ParakeetEventHandler,
+    warm_up_model,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +47,31 @@ async def main() -> None:
         help="Beam size for decoding (0 = greedy, >0 = beam search)",
     )
     parser.add_argument(
+        "--no-streaming",
+        dest="streaming",
+        action="store_false",
+        help="Disable streaming: transcribe the whole utterance after it ends",
+    )
+    parser.add_argument(
+        "--stream-context",
+        type=int,
+        default=DEFAULT_STREAM_CONTEXT,
+        help="Streaming left/right context in frames (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--stream-step-ms",
+        type=int,
+        default=DEFAULT_STREAM_STEP_MS,
+        help="Milliseconds of audio to batch per streaming call "
+        "(default: %(default)s)",
+    )
+    parser.add_argument(
+        "--no-warmup",
+        dest="warmup",
+        action="store_false",
+        help="Skip the warm-up transcription at startup",
+    )
+    parser.add_argument(
         "--debug",
         action="store_true",
         help="Log DEBUG messages",
@@ -71,6 +101,9 @@ async def main() -> None:
 
     model = from_pretrained(args.model)
     _LOGGER.info("Model loaded successfully")
+
+    if args.warmup:
+        warm_up_model(model, args)
 
     wyoming_info = Info(
         asr=[
